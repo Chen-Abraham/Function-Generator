@@ -337,7 +337,7 @@ int main(void) {
     dds_write_word(0xc000u);  // PHASE0 = 0
     dds_set_frequency(frequency_hz);
     oled_present = oled_init();
-    if (!oled_present) printf("OLED did not ACK at 0x%02x\\n", OLED_ADDR);
+    if (!oled_present) printf("OLED did not ACK at 0x%02x\n", OLED_ADDR);
     printf("Function generator: %lu Hz %s, output %s\n",
            (unsigned long)frequency_hz, waveform_name(waveform),
            output_enabled ? "ON" : "OFF");
@@ -411,7 +411,7 @@ int main(void) {
                 edit_mode = (edit_mode_t)((edit_mode + 1) % 3);
             }
             display_dirty = true;
-            printf("Edit %s, frequency step %lu Hz\\n",
+            printf("Edit %s, frequency step %lu Hz\n",
                    edit_mode==EDIT_FREQ ? "FREQ" :
                    edit_mode==EDIT_AMPLITUDE ? "AMP" : "OFFSET",
                    (unsigned long)frequency_steps[step_index]);
