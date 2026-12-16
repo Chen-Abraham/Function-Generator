@@ -22,6 +22,7 @@
 #define MIN_FREQ_HZ   10u
 #define MAX_FREQ_HZ   100000u
 #define DEBOUNCE_MS   25u
+#define WAVE_DOUBLE_CLICK_MS 400u // Maximum gap between presses
 
 #define DDS_B28       0x2000u
 #define DDS_RESET     0x0100u
@@ -41,7 +42,12 @@ typedef struct {
 static volatile int32_t encoder_quarter_steps = 0;
 static volatile uint8_t encoder_previous = 0;
 
+// Default selected waveform at boot: sine.
 static waveform_t waveform = WAVE_SINE;
+static waveform_t confirmed_waveform = WAVE_SINE;
+static bool waveform_preview_active = false;
+static bool wave_click_pending = false;
+static uint32_t wave_first_click_ms = 0;
 static uint32_t frequency_hz = 1000u;
 static bool output_enabled = true;
 static const uint32_t frequency_steps[] = {1u, 10u, 100u, 1000u, 10000u};
@@ -179,10 +185,40 @@ int main(void) {
     while (true) {
         uint32_t now_ms = to_ms_since_boot(get_absolute_time());
 
+        // Single WAVE press: advance the preview (after double-click timeout).
+        // Double WAVE press within 400 ms: select current preview.
+        // Delay single-press action so confirming does not advance again.
         if (button_pressed(&wave_button, now_ms)) {
+            if (wave_click_pending &&
+                (uint32_t)(now_ms - wave_first_click_ms) <= WAVE_DOUBLE_CLICK_MS) {
+                wave_click_pending = false;
+                if (waveform_preview_active) {
+                    confirmed_waveform = waveform;
+                    waveform_preview_active = false;
+                }
+                printf("Waveform SELECTED: %s\n", waveform_name(confirmed_waveform));
+            } else {
+                // Process an earlier expired single-click before starting a new one.
+                if (wave_click_pending) {
+                    waveform = (waveform_t)((waveform + 1) % 3);
+                    waveform_preview_active = true;
+                    dds_apply_output_state();
+                    printf("Waveform PREVIEW: %s (double press to select)\n",
+                           waveform_name(waveform));
+                }
+                wave_click_pending = true;
+                wave_first_click_ms = now_ms;
+            }
+        }
+
+        if (wave_click_pending &&
+            (uint32_t)(now_ms - wave_first_click_ms) > WAVE_DOUBLE_CLICK_MS) {
+            wave_click_pending = false;
             waveform = (waveform_t)((waveform + 1) % 3);
+            waveform_preview_active = true;
             dds_apply_output_state();
-            printf("Waveform: %s\n", waveform_name(waveform));
+            printf("Waveform PREVIEW: %s (double press to select)\n",
+                   waveform_name(waveform));
         }
 
         if (button_pressed(&output_button, now_ms)) {
